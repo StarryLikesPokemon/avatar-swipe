@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Avatar-Swipe</title>
+<style>
+:root{--bg:#16181c;--panel:#22252b;--btn:#33373f;--text:#eceae4;--muted:#a3a5ab;--card:#f3f0e8;--like:#2e8b57;--nope:#6b6f79}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:440px;min-height:100vh;padding:16px;display:flex;flex-direction:column}
+section{display:flex;flex-direction:column;flex:1}
+[hidden]{display:none!important}
+h1{font-size:1.4rem;margin:8px 0 4px}
+h2{font-size:.95rem;margin:16px 0 6px;color:var(--muted);font-weight:600}
+.hint{color:var(--muted);font-size:.9rem;margin:0 0 16px}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;min-height:44px;min-width:44px;padding:0 14px;background:var(--btn);color:var(--text)}
+button:disabled{opacity:.5;cursor:wait}
+button:focus-visible,input:focus-visible{outline:2px solid #8ab4f8;outline-offset:2px}
+.list{display:flex;align-items:center;gap:8px;background:var(--panel);border-radius:12px;padding:8px 8px 8px 4px;margin-bottom:8px}
+.list .go{flex:1;min-width:0;text-align:left;background:none;overflow-wrap:anywhere}
+.list small{display:block;color:var(--muted)}
+header{display:flex;align-items:center;gap:8px}
+header .title{flex:1;min-width:0}
+header b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header small{color:var(--muted)}
+input{font:inherit;width:100%;min-height:44px;border-radius:10px;border:1px solid #555;background:#0f1013;color:var(--text);padding:0 12px;margin:6px 0}
+.stage{flex:1;position:relative;display:grid;place-items:center;min-height:390px;margin:8px 0}
+.card{position:absolute;width:300px;max-width:100%;height:370px;background:var(--card);color:#222;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 6px 20px #0008;touch-action:none;user-select:none;cursor:grab;transition:transform .25s}
+.card img{width:240px;height:240px;image-rendering:pixelated;pointer-events:none}
+.credit{font-size:13px;opacity:.75;margin-top:2px}.credit a{color:inherit}
+.cmd{margin-top:10px;font-family:ui-monospace,Consolas,monospace;background:#e4dfd3;color:#222;border:1px dashed #8d8676;max-width:90%;overflow-wrap:anywhere}
+.cmd:hover{background:#d9d3c4}
+.card .name{margin-top:8px;font-weight:600;padding:0 12px;text-align:center;overflow-wrap:anywhere}
+#next{transform:scale(.94);opacity:.55}
+.stamp{position:absolute;top:18px;padding:2px 10px;border:3px solid;border-radius:8px;font-weight:800;font-size:1.2rem;opacity:0}
+.stamp.like{left:16px;color:var(--like);transform:rotate(-12deg)}
+.stamp.nope{right:16px;color:var(--nope);transform:rotate(12deg)}
+.empty{text-align:center;color:var(--muted);max-width:280px}
+.controls{display:flex;justify-content:center;align-items:center;gap:18px;padding-bottom:8px}
+.round{width:64px;height:64px;border-radius:50%;font-size:1.6rem;padding:0}
+.round.small{width:48px;height:48px;font-size:1.2rem}
+#likeBtn,#saveBtn,.primary{background:var(--like);color:#fff}
+.keys{color:var(--muted);font-size:.8rem;text-align:center;margin:0}
+label{display:block;margin-top:12px}
+.err{color:#ff8a80;min-height:1.4em}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.remain{font-size:1.1rem;margin:12px 0 4px}
+.remain b{font-size:1.6rem}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border-radius:22px;padding:0 14px}
+.chip span{color:var(--muted);margin-left:6px}
+.chip[aria-pressed=true]{background:var(--like);color:#fff}
+.chip[aria-pressed=true] span{color:#e3f3e9}
+.chip.zero{opacity:.45}
+.sticky{position:sticky;bottom:0;padding:12px 0;background:var(--bg);margin-top:auto}
+.sticky button{width:100%}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--btn);padding:10px 14px;border-radius:10px;max-width:92vw;overflow-wrap:anywhere;box-shadow:0 4px 14px #0008}
+</style>
+</head>
+<body>
+<main>
+  <section id="home">
+    <h1>Avatar-Swipe</h1>
+    <p class="hint">Swipe right to keep, left to skip. When you're done, your favorites become a new list with its own folder, and you can swipe that list again.</p>
+    <div id="lists"></div>
+  </section>
+
+  <section id="swipe" hidden>
+    <header>
+      <button id="back" aria-label="Back to lists">‹</button>
+      <div class="title"><b id="deckName"></b><small id="counter"></small></div>
+      <button id="filterBtn">Filters</button>
+      <button id="finishBtn">Done</button>
+    </header>
+    <input id="search" type="search" placeholder="Search a name, e.g. cyn" autocomplete="off" aria-label="Search avatars by name">
+    <div class="stage">
+      <div class="card" id="next" aria-hidden="true"><img alt=""><div class="name"></div></div>
+      <div class="card" id="card"><span class="stamp like">KEEP</span><span class="stamp nope">SKIP</span><img alt=""><div class="name"></div><div class="credit" id="credit"></div><button class="cmd" id="cmdBtn" title="Click to copy, then paste into the Showdown chat"></button></div>
+      <div class="empty" id="empty" hidden>
+        <p>No unseen avatars match your search and filters.</p>
+        <button id="emptyFilters">Change filters</button>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="round small" id="undoBtn" aria-label="Undo">↶</button>
+      <button class="round" id="nopeBtn" aria-label="Skip">✕</button>
+      <button class="round" id="likeBtn" aria-label="Keep">♥</button>
+    </div>
+    <p class="keys">Keys: ← skip · → keep · Backspace or ↑ go back</p>
+  </section>
+
+  <section id="filters" hidden>
+    <header>
+      <button id="filtersBack" aria-label="Back to swiping">‹</button>
+      <div class="title"><b>Filters</b><small id="filterCtx"></small></div>
+      <button id="resetBtn">Reset</button>
+    </header>
+    <p class="remain" role="status"><b id="remain">0</b> <span id="remainWord">avatars</span> left</p>
+    <label for="search2">Search</label>
+    <input id="search2" type="search" placeholder="Only names containing these letters" autocomplete="off">
+    <label for="custom">Custom filter</label>
+    <input id="custom" placeholder="e.g. masters, -gen1" autocomplete="off">
+    <p class="hint">Words separated by commas: the name must contain one of them. Put a minus in front to exclude, e.g. <i>-masters</i>.</p>
+    <p class="hint">Within a group, options add up. Across groups, all must match. Ordered so the top excludes the least. Numbers show how many avatars are left with that option.</p>
+    <div id="groups"></div>
+    <div class="sticky"><button class="primary" id="filtersDone"></button></div>
+  </section>
+
+  <section id="done" hidden>
+    <h1>Round finished</h1>
+    <p id="summary"></p>
+    <div id="saveForm">
+      <label for="listName">Name of the new list</label>
+      <input id="listName" maxlength="60" autocomplete="off">
+      <div class="err" id="err" role="alert"></div>
+      <button id="saveBtn">Save as list</button>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button id="doneBack"></button>
+      <button id="doneHome">Back to lists</button>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const card = $('#card');
+const OLD_ALL = 'Alle Avatare'; // name from the German version: its progress is carried over, never deleted
+const GROUPS = [
+  {key: 'pick', title: 'Selectable', opts: {menu: 'In the avatar menu', cmd: 'Only via /avatar command', none: 'Not selectable'}},
+  {key: 'ver', title: 'Version', opts: {main: 'Main version', variant: 'Variant (older gen, Masters, outfit)'}},
+  {key: 'src', title: 'Source', opts: {game: 'Original game sprite', artist: 'Drawn by fan artists'}},
+  {key: 'art', title: 'Type', opts: {character: 'Named character', class: 'Trainer class'}},
+  {key: 'g', title: 'Gender', opts: {m: 'Boy', f: 'Girl', x: 'Unspecified / group'}},
+  {key: 'n', title: 'Characters on the sprite', opts: {1: '1 character', 2: '2+ characters (pairs, groups, with Pokémon)'}},
+  {key: 'gen', title: 'Generation', opts: {1: 'Gen 1', 2: 'Gen 2', 3: 'Gen 3', 4: 'Gen 4', 5: 'Gen 5', 6: 'Gen 6', 7: 'Gen 7', 8: 'Gen 8', 9: 'Gen 9', spin: 'Spin-off / anime', '?': 'Unknown'}},
+  {key: 'col', title: 'Main color', opts: {red: 'Red', orange: 'Orange', yellow: 'Yellow', green: 'Green', blue: 'Blue', purple: 'Purple', pink: 'Pink', brown: 'Brown', black: 'Black', gray: 'Gray', white: 'White'}},
+];
+let lists = [], meta = {}, src = '', deck = [], seen = [], liked = [], current = null, forced = null;
+let busy = false, dragging = false, sx = 0, dx = 0;
+let filters = Object.assign({sel: {}, search: '', custom: ''}, JSON.parse(localStorage.getItem('filters') || '{}'));
+
+async function api(url, body) {
+  const r = await fetch(url, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || `Error ${r.status}`);
+  return d;
+}
+const store = n => 'swipe:' + n;
+const allName = () => lists.find(l => !l.folder)?.name;
+const img = n => `/img/${encodeURIComponent(n)}.png`;
+const show = id => document.querySelectorAll('main>section').forEach(s => s.hidden = s.id !== id);
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(t.timer); t.timer = setTimeout(() => t.hidden = true, 7000);
+}
+function button(text, onclick, label) {
+  const b = document.createElement('button');
+  b.textContent = text; b.onclick = onclick;
+  if (label) b.setAttribute('aria-label', label);
+  return b;
+}
+
+// Progress: {seen, liked}. Older formats are converted; the original is kept as backup:…
+function progress(name) {
+  let raw = localStorage.getItem(store(name));
+  if (!raw && name === allName() && localStorage.getItem(store(OLD_ALL))) { // once: move the old entry to a backup
+    raw = localStorage.getItem(store(OLD_ALL));
+    localStorage.setItem(store(name), raw);
+    localStorage.setItem('backup:' + store(OLD_ALL), raw);
+    localStorage.removeItem(store(OLD_ALL));
+  }
+  const p = JSON.parse(raw || 'null');
+  if (p && Array.isArray(p.deck) && typeof p.i === 'number') {
+    localStorage.setItem('backup:' + store(name), raw);
+    const np = {seen: p.deck.slice(0, p.i), liked: p.liked || []};
+    localStorage.setItem(store(name), JSON.stringify(np));
+    return np;
+  }
+  return p;
+}
+const persist = () => localStorage.setItem(store(src), JSON.stringify({seen, liked}));
+function clearProgress(name) {
+  const raw = localStorage.getItem(store(name));
+  if (raw) localStorage.setItem('backup:' + store(name), raw);
+  localStorage.removeItem(store(name));
+}
+
+// Filter
+const vals = (n, k) => { const v = meta[n]?.[k]; return v === undefined ? [] : Array.isArray(v) ? v : [v]; };
+const saveFilters = () => localStorage.setItem('filters', JSON.stringify(filters));
+function passText(n) {
+  const q = filters.search.trim().toLowerCase();
+  if (q && !n.includes(q)) return false;
+  const terms = filters.custom.toLowerCase().split(/[\s,]+/).filter(Boolean);
+  const inc = terms.filter(t => !t.startsWith('-'));
+  const exc = terms.filter(t => t.startsWith('-') && t.length > 1).map(t => t.slice(1));
+  return (!inc.length || inc.some(t => n.includes(t))) && !exc.some(t => n.includes(t));
+}
+const passGroup = (n, k) => !filters.sel[k]?.length || vals(n, k).some(v => filters.sel[k].includes(v));
+const matches = (n, skip) => passText(n) && GROUPS.every(g => g.key === skip || passGroup(n, g.key));
+const activeCount = () => Object.values(filters.sel).reduce((a, s) => a + s.length, 0) + !!filters.search.trim() + !!filters.custom.trim();
+function sortGroups() { // once, by total count: groups at the top exclude the least
+  const all = Object.keys(meta);
+  for (const g of GROUPS) {
+    g.total = {};
+    for (const o in g.opts) g.total[o] = all.filter(n => vals(n, g.key).includes(o)).length;
+    g.order = Object.keys(g.opts).filter(o => g.total[o]).sort((a, b) => g.total[b] - g.total[a]);
+    g.max = g.total[g.order[0]] || 0;
+  }
+  GROUPS.sort((a, b) => b.max - a.max);
+}
+const unseen = () => { const s = new Set(seen); return deck.filter(n => !s.has(n)); };
+const queue = () => unseen().filter(n => matches(n));
+
+function renderFilters() {
+  const pool = unseen();
+  const left = pool.filter(n => matches(n)).length;
+  $('#remain').textContent = left;
+  $('#remainWord').textContent = left === 1 ? 'avatar' : 'avatars';
+  $('#filterCtx').textContent = `unseen in "${src}"`;
+  $('#filtersDone').textContent = `Show ${left} avatar${left === 1 ? '' : 's'}`;
+  const box = $('#groups');
+  box.replaceChildren();
+  for (const g of GROUPS) {
+    const base = pool.filter(n => matches(n, g.key));
+    const h = document.createElement('h2');
+    h.textContent = g.title;
+    const chips = document.createElement('div');
+    chips.className = 'chips';
+    for (const o of g.order) {
+      const on = !!filters.sel[g.key]?.includes(o);
+      const n = base.filter(x => vals(x, g.key).includes(o)).length;
+      const b = button(g.opts[o], () => {
+        const s = new Set(filters.sel[g.key] || []);
+        s.has(o) ? s.delete(o) : s.add(o);
+        filters.sel[g.key] = [...s];
+        saveFilters();
+        renderFilters();
+      });
+      const count = document.createElement('span');
+      count.textContent = n;
+      b.append(count);
+      b.className = 'chip' + (n || on ? '' : ' zero');
+      b.setAttribute('aria-pressed', on);
+      chips.append(b);
+    }
+    box.append(h, chips);
+  }
+  if ($('#search2').value !== filters.search) $('#search2').value = filters.search;
+  if ($('#custom').value !== filters.custom) $('#custom').value = filters.custom;
+}
+function openFilters() { show('filters'); renderFilters(); }
+function closeFilters() { show('swipe'); render(); }
+
+// Count only avatars still in the folder; saved swipes stay unchanged.
+const inDeck = (p, names) => {
+  if (!p || !names) return p;
+  const s = new Set(names);
+  return {seen: p.seen.filter(n => s.has(n)), liked: p.liked.filter(n => s.has(n))};
+};
+// After folder changes: recount when the window gets focus again.
+window.addEventListener('focus', () => { if (!$('#home').hidden) home(); });
+
+async function home() {
+  show('home');
+  try {
+    [lists, meta] = await Promise.all([api('/api/lists'), Object.keys(meta).length ? meta : api('/api/meta')]);
+  } catch (e) { return toast(e.message); }
+  if (!GROUPS[0].order) sortGroups();
+  const box = $('#lists');
+  box.replaceChildren();
+  for (const l of lists) {
+    const p = inDeck(progress(l.name), l.names);
+    const row = document.createElement('div');
+    row.className = 'list';
+    const go = button(l.name, () => openDeck(l.name).catch(e => toast(e.message)));
+    go.className = 'go';
+    const info = document.createElement('small');
+    info.textContent = `${l.count} avatars` + (p ? ` · ${p.seen.length} seen, ♥ ${p.liked.length}` : '');
+    go.append(info);
+    row.append(go);
+    if (p) row.append(button('Restart', () => {
+      if (confirm(`Discard your swipes in "${l.name}" and start over?`)) { clearProgress(l.name); home(); }
+    }, `Restart ${l.name}`));
+    if (l.folder) row.append(button('Folder', () => api('/api/open', {name: l.name}).catch(e => toast(e.message)), `Open folder of ${l.name}`));
+    box.append(row);
+  }
+  if (!lists[0].count) toast('Could not load the avatar list. Check your internet connection and restart the app.');
+}
+
+async function openDeck(name) {
+  const d = await api('/api/list?name=' + encodeURIComponent(name));
+  if (!d.length) return toast('This list is empty.');
+  const p = inDeck(progress(name), d) || {seen: [], liked: []};
+  src = name; deck = d; seen = p.seen; liked = p.liked; forced = null;
+  $('#deckName').textContent = name;
+  show('swipe');
+  render();
+}
+
+function setCard(el, n) {
+  const im = el.querySelector('img');
+  if (n) im.src = img(n); else im.removeAttribute('src');
+  im.alt = n || '';
+  el.querySelector('.name').textContent = n || '';
+  el.hidden = !n;
+}
+function stamps(x) {
+  card.querySelector('.like').style.opacity = Math.min(Math.max(x / 100, 0), 1);
+  card.querySelector('.nope').style.opacity = Math.min(Math.max(-x / 100, 0), 1);
+}
+function render() {
+  const q = queue();
+  current = forced && !seen.includes(forced) ? forced : q[0] || null;
+  if (!current && !unseen().length) return finish();
+  card.style.transition = 'none';
+  card.style.transform = '';
+  stamps(0);
+  setCard(card, current);
+  const by = current && meta[current]?.by, cr = $('#credit');
+  cr.replaceChildren();
+  if (by) {
+    cr.append('Artist: ');
+    if (/^https:\/\//.test(by[1])) { const a = document.createElement('a'); a.href = by[1]; a.target = '_blank'; a.rel = 'noopener'; a.textContent = by[0]; cr.append(a); }
+    else cr.append(by[0]);
+  } else if (current) cr.textContent = 'Sprite from the Pokémon games © Nintendo / Game Freak';
+  $('#cmdBtn').textContent = current ? (meta[current]?.pick === 'none' ? 'Not selectable in Showdown' : `/avatar ${current}  ⧉`) : '';
+  $('#cmdBtn').disabled = !current || meta[current]?.pick === 'none';
+  setCard($('#next'), current && q.find(n => n !== current));
+  $('#empty').hidden = !!current;
+  void card.offsetWidth; // jump back without animation, then turn animation back on
+  card.style.transition = '';
+  const left = q.length + (current && !q.includes(current) ? 1 : 0);
+  $('#counter').textContent = `${left} left · ${seen.length} seen · ♥ ${liked.length}`;
+  const a = activeCount();
+  $('#filterBtn').textContent = a ? `Filters (${a})` : 'Filters';
+  if ($('#search').value !== filters.search) $('#search').value = filters.search;
+  for (const n of q.slice(1, 7)) new Image().src = img(n);
+}
+function decide(like) {
+  if (busy || !current) return;
+  busy = true;
+  if (like) liked.push(current);
+  seen.push(current);
+  forced = null;
+  persist();
+  card.style.transform = `translateX(${like ? 150 : -150}vw) rotate(${like ? 30 : -30}deg)`;
+  stamps(like ? 100 : -100);
+  setTimeout(() => { busy = false; render(); }, 250);
+}
+function undo() {
+  if (busy || !seen.length) return;
+  const n = seen.pop();
+  if (liked.at(-1) === n) liked.pop();
+  forced = n; // show the undone card even if it doesn't match the current filter
+  persist();
+  show('swipe');
+  render();
+}
+
+function defaultName() {
+  const fromAll = !lists.find(l => l.name === src)?.folder;
+  const base = fromAll ? 'Favorites' : src.replace(/ \d+$/, '');
+  const taken = new Set(lists.map(l => l.name));
+  if (!taken.has(base)) return base;
+  for (let n = 2; ; n++) if (!taken.has(`${base} ${n}`)) return `${base} ${n}`;
+}
+function finish() {
+  show('done');
+  $('#summary').textContent = `${seen.length} of ${deck.length} seen, ${liked.length} kept.` + (liked.length ? '' : ' Nothing to save without favorites.');
+  $('#saveForm').hidden = !liked.length;
+  $('#listName').value = defaultName();
+  $('#err').textContent = '';
+  $('#doneBack').textContent = unseen().length ? 'Keep swiping' : 'Change last swipe';
+}
+async function save() {
+  const b = $('#saveBtn');
+  if (b.disabled) return;
+  b.disabled = true;
+  $('#err').textContent = '';
+  try {
+    const r = await api('/api/save', {name: $('#listName').value, sprites: liked});
+    clearProgress(src);
+    await home();
+    toast(`New list saved. Folder: ${r.path}`);
+  } catch (e) {
+    $('#err').textContent = e.message;
+  } finally {
+    b.disabled = false;
+  }
+}
+
+card.addEventListener('pointerdown', e => {
+  if (busy || !current || e.target.closest('.cmd, .credit a')) return;
+  dragging = true; sx = e.clientX; dx = 0;
+  card.setPointerCapture(e.pointerId);
+  card.style.transition = 'none';
+});
+card.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  dx = e.clientX - sx;
+  card.style.transform = `translateX(${dx}px) rotate(${dx / 15}deg)`;
+  stamps(dx);
+});
+const release = () => {
+  if (!dragging) return;
+  dragging = false;
+  card.style.transition = '';
+  if (Math.abs(dx) > 100) decide(dx > 0);
+  else { card.style.transform = ''; stamps(0); }
+};
+card.addEventListener('pointerup', release);
+card.addEventListener('pointercancel', release);
+
+$('#cmdBtn').onclick = async () => {
+  const text = `/avatar ${current}`;
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch {
+    const ta = document.createElement('textarea'); // fallback when the Clipboard API is blocked
+    ta.value = text; document.body.append(ta); ta.select();
+    ok = document.execCommand('copy'); ta.remove();
+  }
+  toast(ok ? `Copied "${text}". Paste it into the Showdown chat.` : `Copy failed. Type this in Showdown: ${text}`);
+};
+$('#likeBtn').onclick = () => decide(true);
+$('#nopeBtn').onclick = () => decide(false);
+$('#undoBtn').onclick = undo;
+$('#back').onclick = home;
+$('#finishBtn').onclick = finish;
+$('#filterBtn').onclick = openFilters;
+$('#emptyFilters').onclick = openFilters;
+$('#filtersBack').onclick = closeFilters;
+$('#filtersDone').onclick = closeFilters;
+$('#resetBtn').onclick = () => { filters = {sel: {}, search: '', custom: ''}; saveFilters(); renderFilters(); };
+$('#search').addEventListener('input', e => { filters.search = e.target.value; saveFilters(); render(); });
+$('#search2').addEventListener('input', e => { filters.search = e.target.value; saveFilters(); renderFilters(); });
+$('#custom').addEventListener('input', e => { filters.custom = e.target.value; saveFilters(); renderFilters(); });
+$('#doneHome').onclick = home;
+$('#doneBack').onclick = () => unseen().length ? (show('swipe'), render()) : undo();
+$('#saveBtn').onclick = save;
+$('#listName').addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
+document.addEventListener('keydown', e => {
+  if ($('#swipe').hidden || e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') decide(true);
+  else if (e.key === 'ArrowLeft') decide(false);
+  else if (e.key === 'Backspace' || e.key === 'ArrowUp') undo();
+  else if (e.key === 'Escape') home();
+  else return;
+  e.preventDefault();
+});
+home();
+</script>
+</body>
+</html>

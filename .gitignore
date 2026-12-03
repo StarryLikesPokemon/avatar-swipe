@@ -1,0 +1,13 @@
+# Never publish personal data or downloaded images
+cache/
+Listen/
+Lists/
+app-profil/
+__pycache__/
+*.tmp
+.claude/
+dist/
+build/
+app-data/
+*.vbs
+*.lnk
