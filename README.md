@@ -27,7 +27,7 @@ Install Python 3.10 or newer, run `pip install pywebview`, then `python app.py`.
 
 ## Images and credits
 
-The repository and the exe don't include any avatar images. The app downloads them from `play.pokemonshowdown.com` the first time you see them and keeps a copy in a local `cache` folder.
+The repo and the exe don't include any avatar images. The app downloads them from `play.pokemonshowdown.com` the first time you see them and keeps a copy in a local `cache` folder.
 
 - The original game sprites are © Nintendo / Creatures / Game Freak.
 - The fan-made avatars are credited in the app, the same way Showdown credits them: kyledove, Brumirage, Beliot419, ZacWeavile, Gnomowladny, Horo, Grapo, hyo-oppa, Selena, wisteriapurple, Flamibane, RADU and Fifty Shades of Rez.
