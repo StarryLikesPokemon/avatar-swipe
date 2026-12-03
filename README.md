@@ -1,12 +1,12 @@
 # Avatar-Swipe
 
-Pokémon Showdown has around 1500 trainer avatars, and scrolling through all of them to pick one gets old fast. Avatar-Swipe shows them to you one at a time. Swipe right to keep an avatar, left to skip it.
+Pokémon Showdown has around 1500 trainer avatars, and u can only choose most of them trough commands. Avatar-Swipe shows them to you one at a time. Swipe right to keep an avatar, left to skip it (Kinda like Tinder).
 
-When you're done, the avatars you kept are saved as a new list, which is just a folder of PNG files. You can open that list and swipe through it again, and keep narrowing it down until you're left with your favorites.
+The avatars you liked are saved as a new list, which is just a folder of PNG files. You can open that list and swipe through it again, because there are so many and u can effinciently pick your favorites.
 
-Each card shows the `/avatar` command for that avatar. Click it, paste it into the Showdown chat, and you're wearing it.
+Each card shows the `/avatar` command for that character, paste it into the Showdown chat to equip it.
 
-You can filter by gender, generation, main color, number of characters on the sprite, whether the avatar is in Showdown's avatar menu or only available by command, and a few more things. There is also a search box and a word filter (`-word` excludes). Every filter option shows how many avatars are left if you pick it.
+You can filter by gender, generation, main color, number of characters on the sprite, whether the avatar is in Showdown's avatar menu or only available by command, and more. There is also a search box and a word filter (`-word` excludes). 
 
 This is a free fan project. It is not affiliated with or endorsed by Nintendo, Game Freak, The Pokémon Company, Smogon or Pokémon Showdown.
 
